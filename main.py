@@ -6,11 +6,17 @@ from sqlalchemy.ext.declarative import declarative_base
 
 from sqlalchemy.orm import sessionmaker, Session
 
-from pydantic import BaseModel
+from pydantic import BaseModel, conint
 from typing import Optional, List
+from dotenv import load_dotenv
+import os
+
+load_dotenv()
 
 
-DATABASE_URL='postgresql+psycopg://fastapi:fastapi@localhost:5432/fastapi_db'
+
+
+DATABASE_URL= os.getenv('DATABASE_URL')
 
 
 app = FastAPI(title = 'Full App Hopefully')
@@ -18,9 +24,9 @@ app = FastAPI(title = 'Full App Hopefully')
 
 # database setup
 
-engine = create_engine('sqlite:///users.db', connect_args={'check_same_thread' : False})
+engine = create_engine(DATABASE_URL, future=True)
 
-SessionLocal = sessionmaker(autocommit=False,autoflush=False, bind=engine)
+SessionLocal = sessionmaker(autocommit=False,autoflush=False, bind=engine, future=True)
 
 Base = declarative_base()
 
@@ -34,12 +40,12 @@ class Product(Base):
     in_stock = Column(Boolean, default=True, nullable=False)
 
 
-Base.metadata.create_all(engine)
+# Base.metadata.create_all(engine)
 
 
 class ProductCreate(BaseModel):
     name:str
-    price: int
+    price: conint(gt=0)
     in_stock:bool
 
 
@@ -49,8 +55,7 @@ class ProductResponse(BaseModel):
     price: int
     in_stock:bool
     
-    class Config:
-        from_attribute = True
+    model_config = {'from_attributes':True}
 
 
 def get_db():
@@ -60,7 +65,6 @@ def get_db():
     finally:
         db.close()
 
-get_db()
 
 
 
@@ -120,7 +124,6 @@ def delete_product(product_id: int, db:Session = Depends(get_db)):
 
     db.delete(db_product)
     db.commit()
-    db.refresh(db_product)
     return {'message': 'Successfully'}
 
 
